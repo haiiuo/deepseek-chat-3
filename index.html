@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>DeepSeek 智能助手</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background: #f5f5f7;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 10px;
+        }
+
+        /* 聊天容器 */
+        .chat-container {
+            width: 100%;
+            max-width: 650px;
+            height: 95vh;
+            background: white;
+            border-radius: 30px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* 头部 */
+        .chat-header {
+            background: #ffffff;
+            padding: 20px 20px 10px;
+            text-align: center;
+            border-bottom: 1px solid #e9ecef;
+        }
+        .chat-header h1 {
+            font-size: 1.6rem;
+            color: #1a73e8;
+        }
+        .chat-header p {
+            font-size: 0.8rem;
+            color: #6c757d;
+            margin-top: 5px;
+        }
+
+        /* 消息区域 (滚动条美化) */
+        .messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        /* 自定义滚动条 (让手机滑动更顺滑) */
+        .messages::-webkit-scrollbar {
+            width: 4px;
+        }
+        .messages::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        .messages::-webkit-scrollbar-thumb {
+            background: #c0c0c0;
+            border-radius: 10px;
+        }
+
+        /* 消息气泡 */
+        .message {
+            display: flex;
+            flex-direction: column;
+            max-width: 80%;
+        }
+        .user-message {
+            align-self: flex-end;
+        }
+        .assistant-message {
+            align-self: flex-start;
+        }
+
+        .bubble {
+            padding: 12px 16px;
+            border-radius: 20px;
+            line-height: 1.4;
+            word-wrap: break-word;
+        }
+        .user-message .bubble {
+            background: #1a73e8;
+            color: white;
+            border-bottom-right-radius: 5px;
+        }
+        .assistant-message .bubble {
+            background: #f1f3f4;
+            color: #202124;
+            border-bottom-left-radius: 5px;
+        }
+        .message-time {
+            font-size: 0.7rem;
+            color: #8e8e93;
+            margin-top: 5px;
+            margin-left: 10px;
+            margin-right: 10px;
+        }
+
+        /* 加载动画 (三点跳动) */
+        .typing-indicator {
+            display: flex;
+            gap: 4px;
+            padding: 12px 16px;
+            background: #f1f3f4;
+            border-radius: 20px;
+            width: fit-content;
+        }
+        .typing-indicator span {
+            width: 8px;
+            height: 8px;
+            background: #8e8e93;
+            border-radius: 50%;
+            animation: bounce 1.4s infinite ease-in-out;
+        }
+        .typing-indicator span:nth-child(1) { animation-delay: -0.32s; }
+        .typing-indicator span:nth-child(2) { animation-delay: -0.16s; }
+        @keyframes bounce {
+            0%, 80%, 100% { transform: scale(0); opacity: 0.5; }
+            40% { transform: scale(1); opacity: 1; }
+        }
+
+        /* 底部输入区 */
+        .input-area {
+            padding: 15px;
+            background: white;
+            border-top: 1px solid #e9ecef;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        .input-area input {
+            flex: 1;
+            padding: 12px 18px;
+            border: 1px solid #e0e0e0;
+            border-radius: 30px;
+            font-size: 1rem;
+            outline: none;
+            transition: 0.2s;
+        }
+        .input-area input:focus {
+            border-color: #1a73e8;
+        }
+        .input-area button {
+            background: #1a73e8;
+            color: white;
+            border: none;
+            width: 44px;
+            height: 44px;
+            border-radius: 30px;
+            font-size: 1.4rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: 0.2s;
+        }
+        .input-area button:active {
+            background: #1557b0;
+            transform: scale(0.96);
+        }
+        .input-area button:disabled {
+            background: #a0c0f0;
+            cursor: not-allowed;
+        }
+
+        /* 设置区域 (用于输入API Key) */
+        .settings-panel {
+            padding: 15px;
+            background: #f8f9fa;
+            border-top: 1px solid #e9ecef;
+            font-size: 0.85rem;
+        }
+        .api-row {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        .api-row input {
+            flex: 1;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 20px;
+            font-size: 0.8rem;
+        }
+        .api-row button {
+            background: #34a853;
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 20px;
+            cursor: pointer;
+        }
+        .status-text {
+            font-size: 0.7rem;
+            color: #ea4335;
+            margin-top: 8px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+<div class="chat-container">
+    <div class="chat-header">
+        <h1>DeepSeek AI</h1>
+        <p>由 DeepSeek-V4 驱动 | 数据安全 · 本地交互</p>
+    </div>
+
+    <div class="messages" id="messages">
+        <div class="message assistant-message">
+            <div class="bubble">
+                👋 你好！我是 DeepSeek 助手。请在下方输入你的 API Key 开始对话吧。
+            </div>
+        </div>
+    </div>
+
+    <div class="input-area">
+        <input type="text" id="userInput" placeholder="输入消息..." disabled>
+        <button id="sendBtn" disabled>➤</button>
+    </div>
+
+    <div class="settings-panel">
+        <div class="api-row">
+            <input type="password" id="apiKeyInput" placeholder="粘贴你的 DeepSeek API Key (sk-...)" autocomplete="off">
+            <button id="saveKeyBtn">保存并启用</button>
+        </div>
+        <div class="status-text" id="statusMsg"></div>
+    </div>
+</div>
+
+<script>
+    // --- 核心配置 ---
+    // 注意：API Key 只保存在你的手机浏览器本地 (localStorage)，永远不会上传到任何服务器。
+    // 这是非常安全的做法，只有你能使用它。
+    
+    const API_URL = "https://api.deepseek.com/chat/completions";
+    
+    // 获取 DOM 元素
+    const messagesDiv = document.getElementById('messages');
+    const userInput = document.getElementById('userInput');
+    const sendBtn = document.getElementById('sendBtn');
+    const apiKeyInput = document.getElementById('apiKeyInput');
+    const saveKeyBtn = document.getElementById('saveKeyBtn');
+    const statusMsg = document.getElementById('statusMsg');
+
+    let currentApiKey = localStorage.getItem('deepseek_api_key');
+    let isWaitingForResponse = false; // 防止重复发送
+
+    // 初始化检查
+    if (currentApiKey) {
+        apiKeyInput.value = '********';
+        enableChat(true);
+        statusMsg.innerHTML = '✅ API Key 已加载，可以开始对话。';
+        statusMsg.style.color = '#34a853';
+    } else {
+        enableChat(false);
+        statusMsg.innerHTML = '⚠️ 请先在上方输入你的 API Key 以开始对话。获取地址：platform.deepseek.com';
+        statusMsg.style.color = '#ea4335';
+    }
+
+    // 保存 Key
+    saveKeyBtn.addEventListener('click', () => {
+        let newKey = apiKeyInput.value.trim();
+        if (newKey === '' || newKey === '********') {
+            // 如果输入框是占位符或者空，且用户没修改，不做处理
+            if(currentApiKey) return;
+            statusMsg.innerHTML = '❌ 请输入有效的 API Key';
+            return;
+        }
+        // 简单的格式校验 (DeepSeek 开头一般以 sk- 开头)
+        if (!newKey.startsWith('sk-')) {
+            statusMsg.innerHTML = '⚠️ API Key 格式似乎不正确，请检查 (一般以 sk- 开头)';
+            return;
+        }
+        currentApiKey = newKey;
+        localStorage.setItem('deepseek_api_key', currentApiKey);
+        apiKeyInput.value = '********';
+        enableChat(true);
+        statusMsg.innerHTML = '✅ Key 保存成功！现在可以开始聊天了。';
+        statusMsg.style.color = '#34a853';
+        setTimeout(() => {
+            if(statusMsg.innerHTML === '✅ Key 保存成功！现在可以开始聊天了。') statusMsg.innerHTML = '';
+        }, 3000);
+    });
+
+    function enableChat(enable) {
+        userInput.disabled = !enable;
+        sendBtn.disabled = !enable;
+        if(enable) userInput.focus();
+    }
+
+    // 发送消息逻辑
+    async function sendMessage() {
+        if (isWaitingForResponse) return;
+        const messageText = userInput.value.trim();
+        if (!messageText) return;
+        if (!currentApiKey) {
+            statusMsg.innerHTML = '❌ 请先设置 API Key';
+            return;
+        }
+
+        // 1. 添加用户消息到界面
+        addMessage(messageText, 'user');
+        userInput.value = '';
+        userInput.style.height = 'auto';
+        
+        // 2. 显示加载中 (Thinking)
+        const loadingId = showTypingIndicator();
+        isWaitingForResponse = true;
+        sendBtn.disabled = true;
+
+        try {
+            // 3. 获取历史上下文 (为了让 AI 记住之前的对话)
+            const conversationHistory = getConversationHistory();
+            
+            const response = await fetch(API_URL, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${currentApiKey}`
+                },
+                body: JSON.stringify({
+                    model: 'deepseek-chat', // 也可以使用 deepseek-reasoner (R1)
+                    messages: conversationHistory,
+                    stream: false,
+                    temperature: 0.7
+                })
+            });
+
+            removeTypingIndicator(loadingId);
+
+            if (!response.ok) {
+                const errorData = await response.json();
+                let errorMsg = `API 错误 (${response.status})`;
+                if (response.status === 401) errorMsg = 'API Key 无效或已过期，请检查设置。';
+                if (response.status === 402) errorMsg = '账户余额不足，请前往 DeepSeek 平台充值。';
+                if (errorData.error?.message) errorMsg = errorData.error.message;
+                throw new Error(errorMsg);
+            }
+
+            const data = await response.json();
+            const assistantReply = data.choices[0].message.content;
+            
+            // 保存上下文 (手动存储到 localStorage，因为 API 是无状态的)
+            saveConversation(messageText, assistantReply);
+            
+            addMessage(assistantReply, 'assistant');
+            
+        } catch (error) {
+            console.error('调用失败:', error);
+            addMessage(`❌ 请求失败: ${error.message}`, 'assistant');
+        } finally {
+            isWaitingForResponse = false;
+            sendBtn.disabled = false;
+            userInput.focus();
+        }
+    }
+
+    // 获取对话历史 (用于多轮对话)
+    function getConversationHistory() {
+        // 从 localStorage 读取存储的消息
+        const stored = localStorage.getItem('chat_history');
+        if (stored) {
+            try {
+                return JSON.parse(stored);
+            } catch(e) { console.error(e); }
+        }
+        // 默认带一个系统提示
+        return [{ role: "system", content: "You are a helpful assistant." }];
+    }
+
+    // 保存对话记录 (只保留最近 20 轮，防止超出 token 限制)
+    function saveConversation(userMsg, assistantMsg) {
+        let history = getConversationHistory();
+        // 如果历史记录只有系统提示，或者为空，则初始化
+        if (history.length === 0 || (history.length === 1 && history[0].role === 'system')) {
+            // 保持系统提示在开头
+        } else {
+            // 移除系统提示方便重新组装
+            if(history[0]?.role === 'system') history = [history[0]];
+            else history = [{ role: "system", content: "You are a helpful assistant." }];
+        }
+        
+        // 添加新消息
+        history.push({ role: "user", content: userMsg });
+        history.push({ role: "assistant", content: assistantMsg });
+        
+        // 限制长度: 防止超过上下文窗口 (保留最近 10 轮对话，即 20 条消息 + 系统提示)
+        const MAX_TURNS = 12; 
+        const maxMessages = 1 + (MAX_TURNS * 2); // 系统消息 + 问答对
+        if (history.length > maxMessages) {
+            // 保留系统提示和最近的消息
+            const systemMsg = history[0];
+            const recentMsgs = history.slice(history.length - (MAX_TURNS * 2));
+            history = [systemMsg, ...recentMsgs];
+        }
+        
+        localStorage.setItem('chat_history', JSON.stringify(history));
+    }
+
+    // 添加消息气泡到界面
+    function addMessage(text, role) {
+        const messageDiv = document.createElement('div');
+        messageDiv.className = `message ${role === 'user' ? 'user-message' : 'assistant-message'}`;
+        
+        const bubble = document.createElement('div');
+        bubble.className = 'bubble';
+        // 简单支持换行
+        bubble.innerHTML = text.replace(/\n/g, '<br>');
+        
+        const timeSpan = document.createElement('div');
+        timeSpan.className = 'message-time';
+        timeSpan.innerText = new Date().toLocaleTimeString([], { hour: '2-digit', minute:'2-digit' });
+        
+        messageDiv.appendChild(bubble);
+        messageDiv.appendChild(timeSpan);
+        messagesDiv.appendChild(messageDiv);
+        
+        // 滚动到底部
+        messagesDiv.scrollTop = messagesDiv.scrollHeight;
+    }
+
+    // 显示加载动画
+    function showTypingIndicator() {
+        const div = document.createElement('div');
+        div.className = 'message assistant-message';
+        div.id = 'typing-indicator';
+        div.innerHTML = `<div class="typing-indicator"><span></span><span></span><span></span></div>`;
+        messagesDiv.appendChild(div);
+        messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        return div.id;
+    }
+
+    function removeTypingIndicator(id) {
+        const element = document.getElementById(id);
+        if (element) element.remove();
+    }
+
+    // 清空历史记录功能 (可选: 加在标题旁边，为了体验更好)
+    // 长按标题清空历史 (简单彩蛋)
+    document.querySelector('.chat-header h1').addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        localStorage.removeItem('chat_history');
+        // 重新加载页面或重新初始化
+        while(messagesDiv.children.length > 1) messagesDiv.removeChild(messagesDiv.lastChild);
+        addMessage("🧹 历史记录已清空。现在可以开始全新的对话啦！", 'assistant');
+    });
+
+    // 绑定发送事件
+    sendBtn.addEventListener('click', sendMessage);
+    userInput.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter' && !isWaitingForResponse && !sendBtn.disabled) {
+            sendMessage();
+        }
+    });
+    
+    // 如果已经启用，聚焦输入框
+    if(!userInput.disabled) userInput.focus();
+</script>
+</body>
+</html>
